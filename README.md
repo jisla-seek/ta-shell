@@ -1,36 +1,102 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ta-shell
 
-## Getting Started
+Shell de desarrollo para la experiencia **Mi Perfil** de Te Apuesto.
 
-First, run the development server:
+Simula el entorno del sitio principal de TA: renderiza el layout (header + sidebar) e inyecta el microfrontend `lt-mf-customer` dentro de iframes, replicando la comunicación postMessage que hace el proyecto Java en producción.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+---
+
+## Arquitectura
+
+```
+ta-shell (localhost:3001)
+├── Header  ─ barra superior de navegación TA
+├── Sidebar ─ menú lateral con borde derecho suave
+└── iframes
+    ├── /app/teapuesto/perfil        → perfil principal (tabs + cards)
+    └── /app/teapuesto/perfil/popups → modales de edición (OTP, datos, etc.)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+El shell **no tiene lógica de negocio** — solo orquesta los iframes y retransmite postMessages.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Requisitos previos
 
-## Learn More
+- Node.js 18+
+- pnpm 8+
+- `lt-mf-customer` corriendo en **`localhost:3000`**
 
-To learn more about Next.js, take a look at the following resources:
+---
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Levantar el entorno completo
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Se necesitan **dos terminales** corriendo en simultáneo.
 
-## Deploy on Vercel
+### Terminal 1 — Microfrontend (`lt-mf-customer`)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+cd lt-mf-customer
+npm install        # solo la primera vez
+npm run dev        # inicia en http://localhost:3000
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Terminal 2 — Shell (`ta-shell`)
+
+```bash
+cd ta-shell
+pnpm install       # solo la primera vez
+pnpm dev -- -p 3001   # inicia en http://localhost:3001
+```
+
+Abrí el navegador en **[http://localhost:3001](http://localhost:3001)**.
+
+---
+
+## Credenciales de prueba
+
+Los parámetros de autenticación se configuran en `app/page.tsx`:
+
+```ts
+const AUTH_PARAMS =
+  '?token=<TOKEN>' +
+  '&clientId=<CLIENT_ID>' +
+  '&company=01' +
+  '&operator=01'
+```
+
+Cambiar `token` y `clientId` para probar con distintos usuarios. Los valores actuales son de desarrollo local.
+
+---
+
+## URLs del microfrontend
+
+| Ruta | Descripción |
+|------|-------------|
+| `http://localhost:3000/app/teapuesto/perfil` | Perfil principal — tabs Datos personales / Cambiar contraseña |
+| `http://localhost:3000/app/teapuesto/perfil/popups` | Capa de modales — edición de email, celular, datos personales, contacto y OTP |
+
+---
+
+## Comunicación postMessage
+
+El shell escucha y envía los siguientes tipos de mensajes:
+
+| Tipo | Dirección | Descripción |
+|------|-----------|-------------|
+| `RESIZE` | MF → Shell | Ajusta la altura del iframe de perfil |
+| `OPEN_POPUP` | MF → Shell | Hace visible el iframe de popups y le reenvía el mensaje |
+| `MODAL_OPEN` | MF → Shell | Oculta el iframe de popups cuando se cierra el modal |
+| `POPUP_RESULT` | MF → Shell | Resultado de una edición (éxito/error) |
+| `LOGOUT` | MF → Shell | Cierra sesión del usuario |
+
+---
+
+## Scripts disponibles
+
+```bash
+pnpm dev      # desarrollo con hot-reload
+pnpm build    # build de producción
+pnpm start    # sirve el build de producción
+pnpm lint     # análisis estático con ESLint
+```
